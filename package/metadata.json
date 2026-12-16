@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Id": "com.dominik.kontrollzentrum",
+        "Name": "Kontrollzentrum",
+        "Description": "Schnelleinstellungen für WLAN, Bluetooth, Audio und mehr",
+        "Icon": "configure",
+        "Category": "System Information",
+        "Version": "1.0.0",
+        "License": "GPL-2.0-or-later",
+        "Authors": [{ "Name": "Dominik" }]
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,244 @@
+import QtQuick
+import org.kde.bluezqt as BluezQt
+import org.kde.plasma.networkmanagement as PlasmaNM
+import org.kde.plasma.private.volume
+import org.kde.plasma.private.brightnesscontrolplugin
+import org.kde.plasma.private.batterymonitor
+import org.kde.plasma.private.mpris as Mpris
+import org.kde.plasma.private.sessions
+import org.kde.notificationmanager as NotificationManager
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.kitemmodels as KItemModels
+
+// Single place that talks to the system. All views bind to this item.
+Item {
+    id: backend
+
+    // ---- Network ----
+    // Writable so tests can swap in a recorder for calls that must not run for real.
+    property var nmHandler: handlerImpl
+    readonly property alias networkModel: appletProxyModel
+    readonly property bool wifiAvailable: availableDevices.wirelessDeviceAvailable
+    readonly property bool wifiEnabled: enabledConnections.wirelessEnabled && enabledConnections.wirelessHwEnabled
+    readonly property string wifiSsid: wirelessStatus.wifiSSID
+    readonly property string networkIcon: connectionIcon.connectionIcon
+    readonly property string networkSummary: networkStatus.activeConnections
+
+    PlasmaNM.Handler { id: handlerImpl }
+    PlasmaNM.AvailableDevices { id: availableDevices }
+    PlasmaNM.EnabledConnections { id: enabledConnections }
+    PlasmaNM.WirelessStatus { id: wirelessStatus }
+    PlasmaNM.NetworkStatus { id: networkStatus }
+    PlasmaNM.ConnectionIcon { id: connectionIcon; connectivity: networkStatus.connectivity }
+    PlasmaNM.NetworkModel { id: connectionModel }
+    PlasmaNM.AppletProxyModel { id: appletProxyModel; sourceModel: connectionModel }
+
+    // Cable connections. The applet model only lists those that can be used right now.
+    readonly property var wired: {
+        for (let i = 0; i < wiredEntries.count; ++i) {
+            const entry = wiredEntries.objectAt(i)
+            if (entry && entry.connected) return entry
+        }
+        return wiredEntries.count > 0 ? wiredEntries.objectAt(0) : null
+    }
+
+    function toggleWired() {
+        if (!wired) return
+        const data = wired.model
+        if (wired.connected) {
+            nmHandler.deactivateConnection(data.ConnectionPath, data.DevicePath)
+        } else {
+            nmHandler.activateConnection(data.ConnectionPath, data.DevicePath, data.SpecificPath)
+        }
+    }
+
+    Instantiator {
+        id: wiredEntries
+        model: KItemModels.KSortFilterProxyModel {
+            sourceModel: appletProxyModel
+            filterRowCallback: (row, parent) => sourceModel.data(sourceModel.index(row, 0, parent),
+                sourceModel.KItemModels.KRoleNames.role("Type")) === PlasmaNM.Enums.Wired
+        }
+        delegate: QtObject {
+            required property var model
+            readonly property string name: model.ItemUniqueName
+            readonly property bool connected: model.ConnectionState === PlasmaNM.Enums.Activated
+        }
+    }
+
+    // VPN and WireGuard tunnels, including ones another program brought up (NordVPN and the like).
+    // The icon Plasma itself would show is asked as well.
+    readonly property string vpnName: {
+        for (let i = 0; i < vpnEntries.count; ++i) {
+            const entry = vpnEntries.objectAt(i)
+            if (entry && entry.connected) return entry.name
+        }
+        return ""
+    }
+    // NetworkManager's number for WireGuard (NordLynx too); the QML enum has no name for it.
+    readonly property int wireGuardType: 19
+    readonly property bool vpnActive: vpnName !== "" || networkIcon.indexOf("-locked") !== -1
+
+    Instantiator {
+        id: vpnEntries
+        model: KItemModels.KSortFilterProxyModel {
+            sourceModel: appletProxyModel
+            filterRowCallback: (row, parent) => {
+                const type = sourceModel.data(sourceModel.index(row, 0, parent),
+                    sourceModel.KItemModels.KRoleNames.role("Type"))
+                return type === PlasmaNM.Enums.Vpn || type === backend.wireGuardType
+            }
+        }
+        delegate: QtObject {
+            required property var model
+            readonly property string name: model.ItemUniqueName
+            readonly property bool connected: model.ConnectionState === PlasmaNM.Enums.Activated
+        }
+    }
+
+    // ---- Bluetooth ----
+    readonly property var bluetooth: BluezQt.Manager
+    readonly property bool bluetoothAvailable: BluezQt.Manager.adapters.length > 0
+    readonly property bool bluetoothEnabled: BluezQt.Manager.bluetoothOperational
+    readonly property var bluetoothAdapter: BluezQt.Manager.usableAdapter
+        || (BluezQt.Manager.adapters.length > 0 ? BluezQt.Manager.adapters[0] : null)
+    readonly property var connectedBluetoothDevices: BluezQt.Manager.devices.filter(d => d.connected)
+    readonly property int bluetoothConnectedCount: connectedBluetoothDevices.length
+
+    function setBluetoothEnabled(enable) {
+        BluezQt.Manager.bluetoothBlocked = !enable
+        for (const adapter of BluezQt.Manager.adapters) {
+            adapter.powered = enable
+        }
+    }
+
+    // ---- Audio ----
+    readonly property var sink: PreferredDevice.sink
+    readonly property var source: PreferredDevice.source
+    readonly property int normalVolume: PulseAudio.NormalVolume
+    readonly property string volumeIcon: {
+        if (!sink || sink.muted || sink.volume <= 0) return "audio-volume-muted"
+        const ratio = sink.volume / normalVolume
+        return ratio < 0.34 ? "audio-volume-low" : ratio < 0.67 ? "audio-volume-medium" : "audio-volume-high"
+    }
+
+    function setVolume(device, ratio) {
+        if (!device) return
+        device.volume = Math.round(Math.max(0, Math.min(1, ratio)) * normalVolume)
+        device.muted = false
+    }
+
+    function stepVolume(direction) {
+        if (sink) setVolume(sink, sink.volume / normalVolume + direction * 0.05)
+    }
+
+    // ---- Brightness, night light, power ----
+    readonly property alias brightness: screenBrightness
+    readonly property alias power: powerProfiles
+    readonly property alias inhibition: inhibitionControl
+
+    ScreenBrightnessControl { id: screenBrightness; isSilent: false }
+    PowerProfilesControl { id: powerProfiles }
+    InhibitionControl { id: inhibitionControl }
+
+    property bool nightLightEnabled: false
+    // False while the night light only follows the day and night schedule.
+    property bool nightLightConstant: false
+
+    readonly property string nightKey: "--file kwinrc --group NightColor --key "
+
+    // KWin's schedule mode does nothing during the day, so switching on here means "warm now".
+    // The mode the user had before is kept and put back when switching off.
+    function setNightLight(enable) {
+        nightLightEnabled = enable
+        nightLightConstant = enable
+        const read = "kreadconfig6 " + nightKey
+        const write = "kwriteconfig6 " + nightKey
+        shell.run(enable
+            ? "m=$(" + read + "Mode); [ \"$m\" = Constant ] || " + write + "ModeBeforeControlCenter \"${m:-DarkLight}\"; "
+                + write + "Mode --notify Constant; " + write + "Active --type bool --notify true"
+            : write + "Active --type bool --notify false; p=$(" + read + "ModeBeforeControlCenter); "
+                + "if [ -n \"$p\" ]; then " + write + "Mode --notify \"$p\"; " + write + "ModeBeforeControlCenter --delete; fi")
+    }
+
+    function refreshNightLight() {
+        shell.run("kreadconfig6 " + nightKey + "Active; kreadconfig6 " + nightKey + "Mode")
+    }
+
+    // Runs fixed commands only; no user input ever reaches this.
+    P5Support.DataSource {
+        id: shell
+        engine: "executable"
+        onNewData: (command, data) => {
+            if (command.startsWith("kreadconfig6")) {
+                const [active, mode] = data.stdout.split("\n")
+                backend.nightLightEnabled = active === "true"
+                backend.nightLightConstant = mode === "Constant"
+            }
+            disconnectSource(command)
+        }
+        function run(command) { connectSource(command) }
+    }
+
+    // ---- Do not disturb ----
+    property date now: new Date()
+    readonly property bool doNotDisturb: {
+        const until = notificationSettings.notificationsInhibitedUntil
+        return until !== undefined && !isNaN(until.getTime()) && until > now
+    }
+
+    function setDoNotDisturb(enable) {
+        now = new Date()
+        if (enable) {
+            const until = new Date()
+            until.setFullYear(until.getFullYear() + 1)
+            notificationSettings.notificationsInhibitedUntil = until
+        } else {
+            notificationSettings.notificationsInhibitedUntil = undefined
+            notificationSettings.revokeApplicationInhibitions()
+        }
+        notificationSettings.save()
+    }
+
+    NotificationManager.Settings { id: notificationSettings }
+
+    // ---- Notification history ----
+    // The same store the system tray applet shows; popups stay with that applet.
+    readonly property alias notifications: history
+    readonly property int unreadCount: history.unreadNotificationsCount
+
+    function markNotificationsRead() {
+        history.lastRead = undefined
+    }
+
+    function closeAllNotifications() {
+        for (let row = history.count - 1; row >= 0; --row) {
+            history.close(history.index(row, 0))
+        }
+    }
+
+    NotificationManager.Notifications {
+        id: history
+        showExpired: true
+        showDismissed: true
+        showJobs: false
+        sortMode: NotificationManager.Notifications.SortByDate
+        sortOrder: Qt.DescendingOrder
+        groupMode: NotificationManager.Notifications.GroupDisabled
+        blacklistedDesktopEntries: notificationSettings.historyBlacklistedApplications
+        blacklistedNotifyRcNames: notificationSettings.historyBlacklistedServices
+    }
+
+    // ---- Media and session ----
+    readonly property var player: mprisModel.currentPlayer
+    property var session: sessionManagement
+
+    Mpris.Mpris2Model { id: mprisModel }
+    SessionManagement { id: sessionManagement }
+
+    // Without a starting point the model never counts anything as unread.
+    Component.onCompleted: {
+        refreshNightLight()
+        markNotificationsRead()
+    }
+}

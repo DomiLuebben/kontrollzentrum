@@ -1,0 +1,254 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PC3
+import org.kde.plasma.private.mpris as Mpris
+
+QQC2.ScrollView {
+    id: overview
+
+    required property var backend
+    required property var view
+
+    contentWidth: availableWidth
+    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+
+    ColumnLayout {
+        width: overview.availableWidth
+        spacing: Kirigami.Units.largeSpacing
+
+        // Session row
+        RowLayout {
+            Layout.fillWidth: true
+            RoundButton {
+                iconName: "configure"
+                tooltip: "Systemeinstellungen"
+                onClicked: overview.view.openSettings("kcm_landingpage")
+            }
+            Item { Layout.fillWidth: true }
+            RoundButton {
+                iconName: "system-lock-screen"
+                tooltip: "Bildschirm sperren"
+                visible: overview.backend.session.canLock
+                onClicked: overview.backend.session.lock()
+            }
+            RoundButton {
+                iconName: "system-suspend"
+                tooltip: "Bereitschaft"
+                visible: overview.backend.session.canSuspend
+                onClicked: overview.backend.session.suspend()
+            }
+            RoundButton {
+                iconName: "system-log-out"
+                tooltip: "Abmelden"
+                onClicked: overview.backend.session.requestLogout()
+            }
+            RoundButton {
+                iconName: "system-reboot"
+                tooltip: "Neu starten"
+                visible: overview.backend.session.canReboot
+                onClicked: overview.backend.session.requestReboot()
+            }
+            RoundButton {
+                iconName: "system-shutdown"
+                tooltip: "Herunterfahren"
+                visible: overview.backend.session.canShutdown
+                onClicked: overview.backend.session.requestShutdown()
+            }
+        }
+
+        // Volume slider with shortcut to the device list
+        SliderRow {
+            Layout.fillWidth: true
+            iconName: overview.backend.volumeIcon
+            enabled: !!overview.backend.sink
+            value: overview.backend.sink ? overview.backend.sink.volume / overview.backend.normalVolume : 0
+            showArrow: true
+            onIconClicked: overview.backend.sink.muted = !overview.backend.sink.muted
+            onMoved: ratio => overview.backend.setVolume(overview.backend.sink, ratio)
+            onArrowClicked: overview.view.openPage("Audio")
+        }
+
+        // One brightness slider per controllable screen
+        Repeater {
+            model: overview.backend.brightness.displays
+            delegate: SliderRow {
+                required property string displayName
+                required property string label
+                required property int brightness
+                required property int maxBrightness
+                Layout.fillWidth: true
+                iconName: "brightness-high"
+                tooltip: label
+                value: maxBrightness > 0 ? brightness / maxBrightness : 0
+                // Never go fully black on screens without a backlight floor.
+                onMoved: ratio => overview.backend.brightness.setBrightness(displayName,
+                    Math.round(Math.max(0.05, ratio) * maxBrightness))
+            }
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: Kirigami.Units.smallSpacing * 2
+            rowSpacing: Kirigami.Units.smallSpacing * 2
+            uniformCellWidths: true
+
+            // One network tile: it shows the cable when that is what carries the connection.
+            Tile {
+                readonly property var wired: overview.backend.wired
+                readonly property bool cable: !!wired && (wired.connected || overview.backend.wifiSsid === "")
+                title: cable ? "LAN" : overview.backend.wifiAvailable ? "WLAN" : "Netzwerk"
+                subtitle: (cable ? (wired.connected ? "Verbunden" : "Nicht verbunden")
+                    : !overview.backend.wifiAvailable ? "Nicht verbunden"
+                    : !overview.backend.wifiEnabled ? "Aus"
+                    : overview.backend.wifiSsid || "Nicht verbunden")
+                    + (overview.backend.vpnActive ? " · VPN" : "")
+                iconName: cable ? "network-wired-activated"
+                    : overview.backend.wifiEnabled ? "network-wireless" : "network-wireless-disconnected"
+                badgeName: overview.backend.vpnActive ? "object-locked" : ""
+                active: cable ? wired.connected : overview.backend.wifiEnabled
+                hasPage: true
+                onToggled: cable ? overview.backend.toggleWired()
+                    : overview.backend.nmHandler.enableWireless(!overview.backend.wifiEnabled)
+                onOpened: overview.view.openPage("Wifi")
+            }
+            Tile {
+                readonly property var devices: overview.backend.connectedBluetoothDevices
+                title: "Bluetooth"
+                subtitle: !overview.backend.bluetoothAvailable ? "Kein Adapter"
+                    : !overview.backend.bluetoothEnabled ? "Aus"
+                    : devices.length === 0 ? "An"
+                    : devices.length === 1 ? devices[0].name
+                    : devices.length + " Geräte"
+                iconName: "network-bluetooth"
+                active: overview.backend.bluetoothEnabled
+                hasPage: true
+                onToggled: overview.backend.setBluetoothEnabled(!overview.backend.bluetoothEnabled)
+                onOpened: overview.view.openPage("Bluetooth")
+            }
+            Tile {
+                title: "Audio"
+                subtitle: overview.backend.sink ? overview.backend.sink.description : "Kein Gerät"
+                iconName: overview.backend.volumeIcon
+                active: !!overview.backend.sink && !overview.backend.sink.muted
+                hasPage: true
+                onToggled: if (overview.backend.sink) overview.backend.sink.muted = !overview.backend.sink.muted
+                onOpened: overview.view.openPage("Audio")
+            }
+            Tile {
+                title: "Mikrofon"
+                subtitle: !overview.backend.source ? "Kein Gerät" : overview.backend.source.muted ? "Stumm" : "An"
+                iconName: active ? "audio-input-microphone" : "microphone-sensitivity-muted"
+                active: !!overview.backend.source && !overview.backend.source.muted
+                onToggled: if (overview.backend.source) overview.backend.source.muted = !overview.backend.source.muted
+                onOpened: toggled()
+            }
+            Tile {
+                title: "Nicht stören"
+                subtitle: active ? "An" : "Aus"
+                iconName: active ? "notifications-disabled" : "notifications"
+                active: overview.backend.doNotDisturb
+                onToggled: overview.backend.setDoNotDisturb(!active)
+                onOpened: toggled()
+            }
+            Tile {
+                title: "Nachtlicht"
+                subtitle: active ? "An" : overview.backend.nightLightEnabled ? "Nach Zeitplan" : "Aus"
+                iconName: "redshift-status-on"
+                active: overview.backend.nightLightEnabled && overview.backend.nightLightConstant
+                onToggled: overview.backend.setNightLight(!active)
+                onOpened: toggled()
+            }
+            Tile {
+                title: "Wach bleiben"
+                subtitle: active ? "Kein Standby" : "Aus"
+                iconName: "system-suspend-inhibited"
+                active: overview.backend.inhibition.isManuallyInhibited
+                onToggled: active ? overview.backend.inhibition.uninhibit()
+                    : overview.backend.inhibition.inhibit("Im Kontrollzentrum aktiviert")
+                onOpened: toggled()
+            }
+            Tile {
+                readonly property var labels: ({ "power-saver": "Energiesparen", "balanced": "Ausgewogen", "performance": "Leistung" })
+                readonly property var profiles: overview.backend.power.profiles
+                function next() {
+                    const i = profiles.indexOf(overview.backend.power.activeProfile)
+                    overview.backend.power.setProfile(profiles[(i + 1) % profiles.length])
+                }
+                visible: profiles.length > 1
+                title: "Energieprofil"
+                subtitle: labels[overview.backend.power.activeProfile] || overview.backend.power.activeProfile
+                iconName: "speedometer"
+                active: overview.backend.power.activeProfile !== "balanced"
+                onToggled: next()
+                onOpened: next()
+            }
+        }
+
+        // Media controls, only while a player exists
+        Rectangle {
+            id: media
+            readonly property var player: overview.backend.player
+            Layout.fillWidth: true
+            implicitHeight: mediaRow.implicitHeight + Kirigami.Units.largeSpacing * 2
+            visible: !!player
+            radius: Kirigami.Units.gridUnit
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
+
+            RowLayout {
+                id: mediaRow
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.largeSpacing
+
+                Kirigami.Icon {
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.large
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.large
+                    source: media.player ? (media.player.artUrl || media.player.iconName) : ""
+                    fallback: "media-album-cover"
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: media.player ? (media.player.track || media.player.identity) : ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.bold: true
+                    }
+                    PC3.Label {
+                        Layout.fillWidth: true
+                        text: media.player ? media.player.artist : ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        opacity: 0.7
+                    }
+                }
+                PC3.ToolButton {
+                    icon.name: "media-skip-backward"
+                    enabled: !!media.player && media.player.canGoPrevious
+                    onClicked: media.player.Previous()
+                }
+                PC3.ToolButton {
+                    icon.name: media.player && media.player.playbackStatus === Mpris.PlaybackStatus.Playing
+                        ? "media-playback-pause" : "media-playback-start"
+                    enabled: !!media.player && media.player.canControl
+                    onClicked: media.player.PlayPause()
+                }
+                PC3.ToolButton {
+                    icon.name: "media-skip-forward"
+                    enabled: !!media.player && media.player.canGoNext
+                    onClicked: media.player.Next()
+                }
+            }
+        }
+
+        NotificationList {
+            Layout.fillWidth: true
+            backend: overview.backend
+            view: overview.view
+        }
+    }
+}
