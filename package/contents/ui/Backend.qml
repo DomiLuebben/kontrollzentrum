@@ -1,5 +1,6 @@
 import QtQuick
 import org.kde.bluezqt as BluezQt
+import org.kde.kdeconnect as KDEConnect
 import org.kde.plasma.networkmanagement as PlasmaNM
 import org.kde.plasma.private.volume
 import org.kde.plasma.private.brightnesscontrolplugin
@@ -132,7 +133,7 @@ Item {
         if (sink) setVolume(sink, sink.volume / normalVolume + direction * 0.05)
     }
 
-    // ---- Brightness, night light, power ----
+    // ---- Brightness, night light, power, battery ----
     readonly property alias brightness: screenBrightness
     readonly property alias power: powerProfiles
     readonly property alias inhibition: inhibitionControl
@@ -140,6 +141,44 @@ Item {
     ScreenBrightnessControl { id: screenBrightness; isSilent: false }
     PowerProfilesControl { id: powerProfiles }
     InhibitionControl { id: inhibitionControl }
+
+    P5Support.DataSource {
+        id: pmSource
+        engine: "powermanagement"
+        connectedSources: ["Battery", "AC Adapter"]
+    }
+
+    readonly property bool hasBattery: Boolean(pmSource.data["Battery"]?.["Has Battery"])
+    readonly property int batteryPercent: Math.round(pmSource.data["Battery"]?.["Percent"] ?? 0)
+    readonly property string batteryState: pmSource.data["Battery"]?.["State"] ?? ""
+    readonly property bool batteryPluggedIn: Boolean(pmSource.data["AC Adapter"]?.["Plugged in"])
+    readonly property bool batteryCharging: batteryState === "Charging"
+        || (batteryPluggedIn && batteryState !== "Discharging" && batteryState !== "FullyCharged")
+    readonly property int batteryRemainingMsec: pmSource.data["Battery"]?.["Smoothed Remaining msec"]
+        ?? pmSource.data["Battery"]?.["Remaining msec"] ?? 0
+    readonly property string batteryIcon: {
+        const suffix = batteryCharging ? "-charging" : ""
+        if (batteryPercent >= 90) return "battery-full" + suffix
+        if (batteryPercent >= 50) return "battery-good" + suffix
+        if (batteryPercent >= 20) return "battery-low" + suffix
+        if (batteryPercent >= 5) return "battery-caution" + suffix
+        return batteryCharging ? "battery-caution-charging" : "battery-empty"
+    }
+    readonly property string batteryTooltip: {
+        let status = batteryState === "FullyCharged" ? "Vollständig geladen"
+            : batteryCharging ? "Wird geladen"
+            : batteryState === "Discharging" ? "Entlädt"
+            : batteryPluggedIn ? "Netzbetrieb" : ""
+        if (batteryRemainingMsec > 0 && (batteryState === "Discharging" || batteryCharging)) {
+            const totalMin = Math.round(batteryRemainingMsec / 60000)
+            const h = Math.floor(totalMin / 60)
+            const m = totalMin % 60
+            const timeStr = h > 0 ? (h + " Std. " + m + " Min.") : (m + " Min.")
+            status += (status !== "" ? " · " : "") + "Verbleibend: " + timeStr
+        }
+        return "Akku: " + batteryPercent + " %" + (status !== "" ? " · " + status : "")
+            + "\nKlicken für Energieeinstellungen"
+    }
 
     property bool nightLightEnabled: false
     // False while the night light only follows the day and night schedule.
@@ -227,6 +266,33 @@ Item {
         groupMode: NotificationManager.Notifications.GroupDisabled
         blacklistedDesktopEntries: notificationSettings.historyBlacklistedApplications
         blacklistedNotifyRcNames: notificationSettings.historyBlacklistedServices
+    }
+
+    // ---- KDE Connect ----
+    readonly property alias kdeConnectPairedModel: kdeConnectPaired
+    readonly property alias kdeConnectReachableModel: kdeConnectReachable
+    readonly property int kdeConnectPairedCount: kdeConnectPaired.count
+    readonly property int kdeConnectReachableCount: kdeConnectReachable.count
+    readonly property string kdeConnectFirstDeviceName: kdeConnectReachableEntries.count > 0
+        ? (kdeConnectReachableEntries.objectAt(0)?.name ?? "") : ""
+
+    KDEConnect.DevicesModel {
+        id: kdeConnectPaired
+        displayFilter: KDEConnect.DevicesModel.Paired
+    }
+
+    KDEConnect.DevicesModel {
+        id: kdeConnectReachable
+        displayFilter: KDEConnect.DevicesModel.Paired | KDEConnect.DevicesModel.Reachable
+    }
+
+    Instantiator {
+        id: kdeConnectReachableEntries
+        model: kdeConnectReachable
+        delegate: QtObject {
+            required property var model
+            readonly property string name: model.name || model.display || ""
+        }
     }
 
     // ---- Media and session ----

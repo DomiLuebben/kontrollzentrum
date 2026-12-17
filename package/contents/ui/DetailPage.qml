@@ -17,6 +17,7 @@ Item {
     default property alias content: column.data
 
     signal switchToggled(bool checked)
+    signal settingsRequested()
 
     ColumnLayout {
         anchors.fill: parent
@@ -60,7 +61,7 @@ Item {
             Layout.fillWidth: true
             icon.name: "configure"
             text: page.title + "-Einstellungen…"
-            onClicked: page.view.openSettings(page.settingsModule)
+            onClicked: page.settingsModule !== "" ? page.view.openSettings(page.settingsModule) : page.settingsRequested()
         }
     }
 }

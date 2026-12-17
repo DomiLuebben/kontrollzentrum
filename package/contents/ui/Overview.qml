@@ -26,6 +26,16 @@ QQC2.ScrollView {
                 tooltip: "Systemeinstellungen"
                 onClicked: overview.view.openSettings("kcm_landingpage")
             }
+            PC3.ToolButton {
+                visible: overview.backend.hasBattery
+                icon.name: overview.backend.batteryIcon
+                text: overview.backend.batteryPercent + " %"
+                Accessible.name: overview.backend.batteryTooltip
+                PC3.ToolTip.text: overview.backend.batteryTooltip
+                PC3.ToolTip.visible: hovered
+                PC3.ToolTip.delay: 500
+                onClicked: overview.view.openSettings("kcm_powerdevilprofilesconfig")
+            }
             Item { Layout.fillWidth: true }
             RoundButton {
                 iconName: "system-lock-screen"
@@ -184,6 +194,18 @@ QQC2.ScrollView {
                 active: overview.backend.power.activeProfile !== "balanced"
                 onToggled: next()
                 onOpened: next()
+            }
+            Tile {
+                title: "KDE Connect"
+                subtitle: overview.backend.kdeConnectPairedCount === 0 ? "Keine Geräte"
+                    : overview.backend.kdeConnectReachableCount === 0 ? "Nicht erreichbar"
+                    : overview.backend.kdeConnectReachableCount === 1 ? overview.backend.kdeConnectFirstDeviceName
+                    : overview.backend.kdeConnectReachableCount + " Geräte"
+                iconName: "kdeconnect"
+                active: overview.backend.kdeConnectReachableCount > 0
+                hasPage: true
+                onToggled: overview.view.openPage("KdeConnect")
+                onOpened: overview.view.openPage("KdeConnect")
             }
         }
 
