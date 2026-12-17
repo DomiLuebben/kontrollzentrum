@@ -14,6 +14,7 @@ Item {
     property string settingsModule
     property bool showSwitch: false
     property bool switchChecked: false
+    readonly property real desiredHeight: Kirigami.Units.gridUnit * 32
     default property alias content: column.data
 
     signal switchToggled(bool checked)

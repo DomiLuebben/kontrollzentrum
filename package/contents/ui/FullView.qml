@@ -11,8 +11,10 @@ Item {
 
     Layout.minimumWidth: Kirigami.Units.gridUnit * 21
     Layout.preferredWidth: Layout.minimumWidth
-    Layout.minimumHeight: Kirigami.Units.gridUnit * 26
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 38
+    Layout.minimumHeight: Kirigami.Units.gridUnit * 20
+    Layout.maximumHeight: Kirigami.Units.gridUnit * 44
+    Layout.preferredHeight: Math.min(Layout.maximumHeight,
+        Math.max(Layout.minimumHeight, stack.currentItem?.desiredHeight ?? Kirigami.Units.gridUnit * 30))
 
     function openPage(name) {
         stack.push(Qt.resolvedUrl(name + "Page.qml"), { backend: fullView.backend, view: fullView })

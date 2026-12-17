@@ -10,11 +10,13 @@ QQC2.ScrollView {
 
     required property var backend
     required property var view
+    readonly property real desiredHeight: mainColumn.implicitHeight + topPadding + bottomPadding
 
     contentWidth: availableWidth
     QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
     ColumnLayout {
+        id: mainColumn
         width: overview.availableWidth
         spacing: Kirigami.Units.largeSpacing
 
