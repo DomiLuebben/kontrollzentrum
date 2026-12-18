@@ -274,7 +274,7 @@ Item {
     readonly property int kdeConnectPairedCount: kdeConnectPaired.count
     readonly property int kdeConnectReachableCount: kdeConnectReachable.count
     readonly property string kdeConnectFirstDeviceName: kdeConnectReachableEntries.count > 0
-        ? (kdeConnectReachableEntries.objectAt(0)?.name ?? "") : ""
+        ? (kdeConnectReachableEntries.objectAt(0)?.summary ?? "") : ""
 
     KDEConnect.DevicesModel {
         id: kdeConnectPaired
@@ -290,8 +290,33 @@ Item {
         id: kdeConnectReachableEntries
         model: kdeConnectReachable
         delegate: QtObject {
+            id: kcEntry
             required property var model
+            readonly property string deviceId: model.deviceId
             readonly property string name: model.name || model.display || ""
+            readonly property KDEConnect.DeviceDbusInterface device: KDEConnect.DeviceDbusInterfaceFactory.create(deviceId)
+            readonly property KDEConnect.PluginChecker batteryChecker: KDEConnect.PluginChecker {
+                pluginName: "battery"
+                device: kcEntry.device
+            }
+            readonly property KDEConnect.BatteryDbusInterface batteryIface: batteryChecker.available
+                ? KDEConnect.DeviceBatteryDbusInterfaceFactory.create(kcEntry.deviceId) : null
+            readonly property KDEConnect.PluginChecker connectivityChecker: KDEConnect.PluginChecker {
+                pluginName: "connectivity_report"
+                device: kcEntry.device
+            }
+            readonly property KDEConnect.ConnectivityReportDbusInterface connectivityIface: connectivityChecker.available
+                ? KDEConnect.DeviceConnectivityReportDbusInterfaceFactory.create(kcEntry.deviceId) : null
+            readonly property string summary: {
+                let text = name
+                if (batteryIface && batteryIface.charge >= 0) {
+                    text += " · " + batteryIface.charge + " %"
+                }
+                if (connectivityIface && connectivityIface.cellularNetworkType !== "") {
+                    text += " · " + connectivityIface.cellularNetworkType
+                }
+                return text
+            }
         }
     }
 

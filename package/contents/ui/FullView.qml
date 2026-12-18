@@ -1,6 +1,9 @@
+import QtCore
 import QtQuick
+import QtQuick.Dialogs as QtDialogs
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import org.kde.kdeconnect as KDEConnect
 import org.kde.kirigami as Kirigami
 
 Item {
@@ -27,6 +30,29 @@ Item {
     function openSettings(module) {
         launcher.open(module)
         fullView.plasmoidItem.expanded = false
+    }
+
+    property string pendingShareDeviceId: ""
+
+    function openShareFileDialog(deviceId, deviceName) {
+        pendingShareDeviceId = deviceId
+        shareFileDialog.title = "Datei(en) an " + (deviceName || "Gerät") + " senden"
+        shareFileDialog.open()
+    }
+
+    QtDialogs.FileDialog {
+        id: shareFileDialog
+        currentFolder: StandardPaths.standardLocations(StandardPaths.HomeLocation)[0]
+        modality: Qt.NonModal
+        fileMode: QtDialogs.FileDialog.OpenFiles
+        onAccepted: {
+            if (fullView.pendingShareDeviceId !== "" && selectedFiles.length > 0) {
+                KDEConnect.ShareDbusInterfaceFactory.create(fullView.pendingShareDeviceId)
+                    .shareUrls(selectedFiles.map(u => u.toString()))
+            }
+            fullView.pendingShareDeviceId = ""
+        }
+        onRejected: fullView.pendingShareDeviceId = ""
     }
 
     SettingsLauncher { id: launcher }
