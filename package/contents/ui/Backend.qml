@@ -148,7 +148,7 @@ Item {
         connectedSources: ["Battery", "AC Adapter"]
     }
 
-    readonly property bool hasBattery: Boolean(pmSource.data["Battery"]?.["Has Battery"])
+    readonly property bool hasBattery: Boolean(pmSource.data["Battery"]?.["Has Cumulative"])
     readonly property int batteryPercent: Math.round(pmSource.data["Battery"]?.["Percent"] ?? 0)
     readonly property string batteryState: pmSource.data["Battery"]?.["State"] ?? ""
     readonly property bool batteryPluggedIn: Boolean(pmSource.data["AC Adapter"]?.["Plugged in"])
