@@ -29,7 +29,7 @@ ColumnLayout {
 
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
-            visible: phoneNotifications.count > 0 || smsChecker.available
+            visible: phoneNotifications.count > 0
 
             KDEConnect.NotificationsModel {
                 id: phoneNotifications
@@ -53,15 +53,6 @@ ColumnLayout {
                 }
             }
 
-            PC3.Label {
-                Layout.fillWidth: true
-                visible: phoneNotifications.count === 0
-                text: "Keine Handy-Benachrichtigungen"
-                textFormat: Text.PlainText
-                font: Kirigami.Theme.smallFont
-                opacity: 0.6
-            }
-
             Repeater {
                 model: phoneNotifications
                 delegate: Rectangle {
@@ -72,7 +63,7 @@ ColumnLayout {
 
                     Layout.fillWidth: true
                     implicitHeight: phoneContent.implicitHeight + Kirigami.Units.largeSpacing * 2
-                    radius: Kirigami.Units.gridUnit
+                    radius: Kirigami.Units.gridUnit * 0.9
                     color: Qt.alpha(Kirigami.Theme.textColor, phoneArea.containsMouse ? 0.14 : 0.08)
 
                     MouseArea {
@@ -205,7 +196,7 @@ ColumnLayout {
 
             Layout.fillWidth: true
             implicitHeight: content.implicitHeight + Kirigami.Units.largeSpacing * 2
-            radius: Kirigami.Units.gridUnit
+            radius: Kirigami.Units.gridUnit * 0.9
             color: Qt.alpha(Kirigami.Theme.textColor, area.containsMouse ? 0.14 : 0.08)
 
             // A click opens the sending application, if it offers that.

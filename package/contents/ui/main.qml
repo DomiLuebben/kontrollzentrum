@@ -19,7 +19,16 @@ PlasmoidItem {
         onPressed: wasExpanded = root.expanded
         onClicked: root.expanded = !wasExpanded
         // Scrolling over the panel icon changes the output volume, like in GNOME.
-        onWheel: wheel => systemBackend.stepVolume(wheel.angleDelta.y > 0 ? 1 : -1)
+        // Touchpads send many small deltas, so add them up to one step per notch (120 units).
+        property real wheelRemainder: 0
+        onWheel: wheel => {
+            wheelRemainder += wheel.angleDelta.y
+            const steps = Math.trunc(wheelRemainder / 120)
+            if (steps !== 0) {
+                wheelRemainder -= steps * 120
+                systemBackend.stepVolume(steps)
+            }
+        }
 
         Kirigami.Icon {
             anchors.fill: parent

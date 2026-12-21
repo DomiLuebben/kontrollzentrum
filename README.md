@@ -1,6 +1,6 @@
 # Kontrollzentrum
 
-A control center plasmoid for KDE Plasma 6, similar to the quick settings in GNOME and macOS. The user interface is in German.
+A control center plasmoid for KDE Plasma 6, in the style of the macOS Control Center. The user interface is in German.
 
 ## Features
 

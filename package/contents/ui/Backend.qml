@@ -129,8 +129,8 @@ Item {
         device.muted = false
     }
 
-    function stepVolume(direction) {
-        if (sink) setVolume(sink, sink.volume / normalVolume + direction * 0.05)
+    function stepVolume(steps) {
+        if (sink) setVolume(sink, sink.volume / normalVolume + steps * 0.05)
     }
 
     // ---- Brightness, night light, power, battery ----
@@ -224,6 +224,12 @@ Item {
     readonly property bool doNotDisturb: {
         const until = notificationSettings.notificationsInhibitedUntil
         return until !== undefined && !isNaN(until.getTime()) && until > now
+    }
+
+    // Pick up a change made elsewhere, such as in the system tray.
+    function refreshDoNotDisturb() {
+        notificationSettings.load()
+        now = new Date()
     }
 
     function setDoNotDisturb(enable) {

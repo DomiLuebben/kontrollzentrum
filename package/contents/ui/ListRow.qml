@@ -18,7 +18,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: Math.max(inner.implicitHeight + Kirigami.Units.smallSpacing * 2, Kirigami.Units.gridUnit * 2.6)
-    radius: Kirigami.Units.gridUnit / 2
+    radius: Kirigami.Units.gridUnit * 0.7
     color: Qt.alpha(Kirigami.Theme.textColor, area.containsMouse ? 0.12 : current ? 0.07 : 0)
     activeFocusOnTab: true
     border.width: activeFocus ? 2 : 0

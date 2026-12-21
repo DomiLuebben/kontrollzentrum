@@ -143,8 +143,8 @@ DetailPage {
         wrapMode: Text.WordWrap
     }
 
-    SectionLabel { text: "Kabel und VPN" }
-    NetworkList { wireless: false }
+    SectionLabel { text: "Kabel und VPN"; visible: wiredList.count > 0 }
+    NetworkList { id: wiredList; wireless: false }
 
     RowLayout {
         Layout.fillWidth: true

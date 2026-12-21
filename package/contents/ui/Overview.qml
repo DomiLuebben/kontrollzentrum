@@ -70,144 +70,178 @@ QQC2.ScrollView {
             }
         }
 
-        // Volume slider with shortcut to the device list
-        SliderRow {
+        // Top block like macOS: connections on the left, quick switches on the right.
+        RowLayout {
             Layout.fillWidth: true
-            iconName: overview.backend.volumeIcon
-            enabled: !!overview.backend.sink
-            value: overview.backend.sink ? overview.backend.sink.volume / overview.backend.normalVolume : 0
-            showArrow: true
-            onIconClicked: overview.backend.sink.muted = !overview.backend.sink.muted
-            onMoved: ratio => overview.backend.setVolume(overview.backend.sink, ratio)
-            onArrowClicked: overview.view.openPage("Audio")
+            spacing: Kirigami.Units.smallSpacing * 2
+
+            Card {
+                Layout.preferredWidth: Math.round(mainColumn.width * 0.52)
+                Layout.fillWidth: false
+                Layout.fillHeight: true
+                implicitHeight: connections.implicitHeight + Kirigami.Units.smallSpacing * 2
+
+                ColumnLayout {
+                    id: connections
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.smallSpacing
+                    spacing: 0
+
+                    // One network tile: it shows the cable when that is what carries the connection.
+                    Tile {
+                        readonly property var wired: overview.backend.wired
+                        readonly property bool cable: !!wired && (wired.connected || overview.backend.wifiSsid === "")
+                        title: cable ? "LAN" : overview.backend.wifiAvailable ? "WLAN" : "Netzwerk"
+                        subtitle: (cable ? (wired.connected ? "Verbunden" : "Nicht verbunden")
+                            : !overview.backend.wifiAvailable ? "Nicht verbunden"
+                            : !overview.backend.wifiEnabled ? "Aus"
+                            : overview.backend.wifiSsid || "Nicht verbunden")
+                            + (overview.backend.vpnActive ? " · VPN" : "")
+                        iconName: cable ? "network-wired-activated"
+                            : overview.backend.wifiEnabled ? "network-wireless" : "network-wireless-disconnected"
+                        badgeName: overview.backend.vpnActive ? "object-locked" : ""
+                        active: cable ? wired.connected : overview.backend.wifiEnabled
+                        hasPage: true
+                        onToggled: cable ? overview.backend.toggleWired()
+                            : overview.backend.nmHandler.enableWireless(!overview.backend.wifiEnabled)
+                        onOpened: overview.view.openPage("Wifi")
+                    }
+                    Tile {
+                        readonly property var devices: overview.backend.connectedBluetoothDevices
+                        title: "Bluetooth"
+                        subtitle: !overview.backend.bluetoothAvailable ? "Kein Adapter"
+                            : !overview.backend.bluetoothEnabled ? "Aus"
+                            : devices.length === 0 ? "An"
+                            : devices.length === 1 ? devices[0].name
+                            : devices.length + " Geräte"
+                        iconName: "network-bluetooth"
+                        active: overview.backend.bluetoothEnabled
+                        hasPage: true
+                        onToggled: overview.backend.setBluetoothEnabled(!overview.backend.bluetoothEnabled)
+                        onOpened: overview.view.openPage("Bluetooth")
+                    }
+                    Tile {
+                        title: "KDE Connect"
+                        subtitle: overview.backend.kdeConnectPairedCount === 0 ? "Keine Geräte"
+                            : overview.backend.kdeConnectReachableCount === 0 ? "Nicht erreichbar"
+                            : overview.backend.kdeConnectReachableCount === 1 ? overview.backend.kdeConnectFirstDeviceName
+                            : overview.backend.kdeConnectReachableCount + " Geräte"
+                        iconName: "smartphone-symbolic"
+                        active: overview.backend.kdeConnectReachableCount > 0
+                        hasPage: true
+                        onToggled: overview.view.openPage("KdeConnect")
+                        onOpened: overview.view.openPage("KdeConnect")
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: Kirigami.Units.smallSpacing * 2
+
+                SquareTile {
+                    wide: true
+                    title: "Nicht stören"
+                    subtitle: active ? "An" : "Aus"
+                    iconName: active ? "notifications-disabled-symbolic" : "notifications-symbolic"
+                    active: overview.backend.doNotDisturb
+                    onToggled: overview.backend.setDoNotDisturb(!active)
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Kirigami.Units.smallSpacing * 2
+
+                    SquareTile {
+                        title: "Nachtlicht"
+                        iconName: "redshift-status-on"
+                        active: overview.backend.nightLightEnabled && overview.backend.nightLightConstant
+                        onToggled: overview.backend.setNightLight(!active)
+                    }
+                    SquareTile {
+                        title: "Wach"
+                        iconName: "view-visible-symbolic"
+                        active: overview.backend.inhibition.isManuallyInhibited
+                        onToggled: active ? overview.backend.inhibition.uninhibit()
+                            : overview.backend.inhibition.inhibit("Im Kontrollzentrum aktiviert")
+                    }
+                }
+            }
         }
 
-        // One brightness slider per controllable screen
+        // One brightness card per controllable screen
         Repeater {
+            id: displays
             model: overview.backend.brightness.displays
-            delegate: SliderRow {
+            delegate: Card {
+                id: bcard
                 required property string displayName
                 required property string label
                 required property int brightness
                 required property int maxBrightness
                 Layout.fillWidth: true
-                iconName: "brightness-high"
-                tooltip: label
-                value: maxBrightness > 0 ? brightness / maxBrightness : 0
-                // Never go fully black on screens without a backlight floor.
-                onMoved: ratio => overview.backend.brightness.setBrightness(displayName,
-                    Math.round(Math.max(0.05, ratio) * maxBrightness))
+                implicitHeight: bright.implicitHeight + Kirigami.Units.largeSpacing * 1.6
+
+                SliderRow {
+                    id: bright
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.largeSpacing * 0.8
+                    title: "Anzeige" + (displays.count > 1 ? " · " + bcard.label : "")
+                    iconName: "brightness-high-symbolic"
+                    value: bcard.maxBrightness > 0 ? bcard.brightness / bcard.maxBrightness : 0
+                    // Never go fully black on screens without a backlight floor.
+                    onMoved: ratio => overview.backend.brightness.setBrightness(bcard.displayName,
+                        Math.round(Math.max(0.05, ratio) * bcard.maxBrightness))
+                }
             }
         }
 
-        GridLayout {
+        Card {
             Layout.fillWidth: true
-            columns: 2
-            columnSpacing: Kirigami.Units.smallSpacing * 2
-            rowSpacing: Kirigami.Units.smallSpacing * 2
-            uniformCellWidths: true
+            implicitHeight: sound.implicitHeight + Kirigami.Units.largeSpacing * 1.6
 
-            // One network tile: it shows the cable when that is what carries the connection.
-            Tile {
-                readonly property var wired: overview.backend.wired
-                readonly property bool cable: !!wired && (wired.connected || overview.backend.wifiSsid === "")
-                title: cable ? "LAN" : overview.backend.wifiAvailable ? "WLAN" : "Netzwerk"
-                subtitle: (cable ? (wired.connected ? "Verbunden" : "Nicht verbunden")
-                    : !overview.backend.wifiAvailable ? "Nicht verbunden"
-                    : !overview.backend.wifiEnabled ? "Aus"
-                    : overview.backend.wifiSsid || "Nicht verbunden")
-                    + (overview.backend.vpnActive ? " · VPN" : "")
-                iconName: cable ? "network-wired-activated"
-                    : overview.backend.wifiEnabled ? "network-wireless" : "network-wireless-disconnected"
-                badgeName: overview.backend.vpnActive ? "object-locked" : ""
-                active: cable ? wired.connected : overview.backend.wifiEnabled
-                hasPage: true
-                onToggled: cable ? overview.backend.toggleWired()
-                    : overview.backend.nmHandler.enableWireless(!overview.backend.wifiEnabled)
-                onOpened: overview.view.openPage("Wifi")
+            SliderRow {
+                id: sound
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.largeSpacing * 0.8
+                title: "Ton"
+                iconName: overview.backend.volumeIcon + "-symbolic"
+                enabled: !!overview.backend.sink
+                value: overview.backend.sink ? overview.backend.sink.volume / overview.backend.normalVolume : 0
+                showArrow: true
+                onIconClicked: overview.backend.sink.muted = !overview.backend.sink.muted
+                onMoved: ratio => overview.backend.setVolume(overview.backend.sink, ratio)
+                onArrowClicked: overview.view.openPage("Audio")
             }
-            Tile {
-                readonly property var devices: overview.backend.connectedBluetoothDevices
-                title: "Bluetooth"
-                subtitle: !overview.backend.bluetoothAvailable ? "Kein Adapter"
-                    : !overview.backend.bluetoothEnabled ? "Aus"
-                    : devices.length === 0 ? "An"
-                    : devices.length === 1 ? devices[0].name
-                    : devices.length + " Geräte"
-                iconName: "network-bluetooth"
-                active: overview.backend.bluetoothEnabled
-                hasPage: true
-                onToggled: overview.backend.setBluetoothEnabled(!overview.backend.bluetoothEnabled)
-                onOpened: overview.view.openPage("Bluetooth")
-            }
-            Tile {
-                title: "Audio"
-                subtitle: overview.backend.sink ? overview.backend.sink.description : "Kein Gerät"
-                iconName: overview.backend.volumeIcon
-                active: !!overview.backend.sink && !overview.backend.sink.muted
-                hasPage: true
-                onToggled: if (overview.backend.sink) overview.backend.sink.muted = !overview.backend.sink.muted
-                onOpened: overview.view.openPage("Audio")
-            }
-            Tile {
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing * 2
+
+            SquareTile {
+                wide: true
                 title: "Mikrofon"
                 subtitle: !overview.backend.source ? "Kein Gerät" : overview.backend.source.muted ? "Stumm" : "An"
-                iconName: active ? "audio-input-microphone" : "microphone-sensitivity-muted"
+                iconName: active ? "audio-input-microphone-symbolic" : "microphone-sensitivity-muted-symbolic"
                 active: !!overview.backend.source && !overview.backend.source.muted
                 onToggled: if (overview.backend.source) overview.backend.source.muted = !overview.backend.source.muted
-                onOpened: toggled()
             }
-            Tile {
-                title: "Nicht stören"
-                subtitle: active ? "An" : "Aus"
-                iconName: active ? "notifications-disabled" : "notifications"
-                active: overview.backend.doNotDisturb
-                onToggled: overview.backend.setDoNotDisturb(!active)
-                onOpened: toggled()
-            }
-            Tile {
-                title: "Nachtlicht"
-                subtitle: active ? "An" : overview.backend.nightLightEnabled ? "Nach Zeitplan" : "Aus"
-                iconName: "redshift-status-on"
-                active: overview.backend.nightLightEnabled && overview.backend.nightLightConstant
-                onToggled: overview.backend.setNightLight(!active)
-                onOpened: toggled()
-            }
-            Tile {
-                title: "Wach bleiben"
-                subtitle: active ? "Kein Standby" : "Aus"
-                iconName: "system-suspend-inhibited"
-                active: overview.backend.inhibition.isManuallyInhibited
-                onToggled: active ? overview.backend.inhibition.uninhibit()
-                    : overview.backend.inhibition.inhibit("Im Kontrollzentrum aktiviert")
-                onOpened: toggled()
-            }
-            Tile {
+            SquareTile {
                 readonly property var labels: ({ "power-saver": "Energiesparen", "balanced": "Ausgewogen", "performance": "Leistung" })
                 readonly property var profiles: overview.backend.power.profiles
                 function next() {
                     const i = profiles.indexOf(overview.backend.power.activeProfile)
                     overview.backend.power.setProfile(profiles[(i + 1) % profiles.length])
                 }
+                wide: true
                 visible: profiles.length > 1
-                title: "Energieprofil"
+                title: "Energie"
                 subtitle: labels[overview.backend.power.activeProfile] || overview.backend.power.activeProfile
-                iconName: "speedometer"
+                iconName: "speedometer-symbolic"
                 active: overview.backend.power.activeProfile !== "balanced"
                 onToggled: next()
-                onOpened: next()
-            }
-            Tile {
-                title: "KDE Connect"
-                subtitle: overview.backend.kdeConnectPairedCount === 0 ? "Keine Geräte"
-                    : overview.backend.kdeConnectReachableCount === 0 ? "Nicht erreichbar"
-                    : overview.backend.kdeConnectReachableCount === 1 ? overview.backend.kdeConnectFirstDeviceName
-                    : overview.backend.kdeConnectReachableCount + " Geräte"
-                iconName: "kdeconnect"
-                active: overview.backend.kdeConnectReachableCount > 0
-                hasPage: true
-                onToggled: overview.view.openPage("KdeConnect")
-                onOpened: overview.view.openPage("KdeConnect")
             }
         }
 
@@ -218,8 +252,10 @@ QQC2.ScrollView {
             Layout.fillWidth: true
             implicitHeight: mediaRow.implicitHeight + Kirigami.Units.largeSpacing * 2
             visible: !!player
-            radius: Kirigami.Units.gridUnit
-            color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
+            radius: Kirigami.Units.gridUnit * 0.9
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.07)
+            border.width: 1
+            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.06)
 
             RowLayout {
                 id: mediaRow

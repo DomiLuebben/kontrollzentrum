@@ -71,7 +71,7 @@ Item {
             if (fullView.plasmoidItem.expanded) {
                 fullView.backend.refreshNightLight()
                 fullView.backend.markNotificationsRead()
-                fullView.backend.now = new Date()
+                fullView.backend.refreshDoNotDisturb()
             } else {
                 fullView.backend.markNotificationsRead()
                 stack.pop(null, QQC2.StackView.Immediate)

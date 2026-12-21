@@ -3,8 +3,9 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC3
 
-// GNOME-like pill: the round icon toggles, the rest opens the detail page.
-Rectangle {
+// One line inside a card: round toggle on the left, title and state, chevron when there is a page.
+// The circle toggles, the rest of the line opens the page (or toggles when there is none).
+Item {
     id: tile
 
     property string title
@@ -19,16 +20,21 @@ Rectangle {
     signal opened()
 
     Layout.fillWidth: true
-    implicitHeight: Kirigami.Units.gridUnit * 3.2
-    radius: height / 2
-    color: Qt.alpha(Kirigami.Theme.textColor, body.containsMouse ? 0.14 : 0.08)
+    implicitHeight: Kirigami.Units.gridUnit * 3
     activeFocusOnTab: true
-    border.width: activeFocus ? 2 : 0
-    border.color: Kirigami.Theme.highlightColor
     Keys.onSpacePressed: tile.toggled()
     Keys.onReturnPressed: tile.opened()
     Accessible.role: Accessible.Button
     Accessible.name: title + ", " + subtitle
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 2
+        radius: Kirigami.Units.gridUnit * 0.7
+        color: Qt.alpha(Kirigami.Theme.textColor, body.containsMouse ? 0.08 : 0)
+        border.width: tile.activeFocus ? 2 : 0
+        border.color: Kirigami.Theme.highlightColor
+    }
 
     MouseArea {
         id: body
@@ -39,35 +45,17 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.smallSpacing * 1.5
+        anchors.leftMargin: Kirigami.Units.smallSpacing * 1.5
+        anchors.rightMargin: Kirigami.Units.smallSpacing * 1.5
         spacing: Kirigami.Units.smallSpacing * 1.5
 
-        Rectangle {
-            Layout.preferredWidth: tile.height - Kirigami.Units.smallSpacing * 3
-            Layout.preferredHeight: Layout.preferredWidth
-            radius: width / 2
-            color: tile.active ? Kirigami.Theme.highlightColor : Qt.alpha(Kirigami.Theme.textColor, 0.12)
-
-            Kirigami.Icon {
-                anchors.centerIn: parent
-                width: Kirigami.Units.iconSizes.smallMedium
-                height: width
-                source: tile.iconName
-                isMask: true
-                color: tile.active ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-            }
-            LockBadge {
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                width: parent.width * 0.46
-                iconName: tile.badgeName
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: tile.toggled()
-            }
+        CircleIcon {
+            Layout.alignment: Qt.AlignVCenter
+            iconName: tile.iconName
+            badgeName: tile.badgeName
+            active: tile.active
+            onClicked: tile.toggled()
         }
-
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
@@ -75,7 +63,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: tile.title
                 elide: Text.ElideRight
-                font.bold: true
+                font.weight: Font.DemiBold
             }
             PC3.Label {
                 Layout.fillWidth: true
@@ -83,16 +71,15 @@ Rectangle {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font: Kirigami.Theme.smallFont
-                opacity: 0.7
+                opacity: 0.65
             }
         }
-
         Kirigami.Icon {
             visible: tile.hasPage
             Layout.preferredWidth: Kirigami.Units.iconSizes.small
             Layout.preferredHeight: Kirigami.Units.iconSizes.small
-            Layout.rightMargin: Kirigami.Units.smallSpacing
             source: "go-next-symbolic"
+            opacity: 0.55
         }
     }
 }

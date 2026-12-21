@@ -3,49 +3,55 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC3
 
-RowLayout {
+// Slider with a caption above it and an optional arrow to the device list.
+ColumnLayout {
     id: row
 
+    property string title
     property string iconName
     property string tooltip
     property real value: 0
     property bool showArrow: false
+    // While dragging, show the position the user sets, not the one the system reports back.
+    readonly property real shown: slider.pressed ? pending : value
+    property real pending: 0
 
     signal moved(real ratio)
     signal iconClicked()
     signal arrowClicked()
 
-    RoundButton {
-        iconName: row.iconName
-        tooltip: row.tooltip
-        onClicked: row.iconClicked()
-    }
-    PC3.Slider {
-        id: slider
+    spacing: 2
+
+    RowLayout {
         Layout.fillWidth: true
-        from: 0
-        to: 1
-        stepSize: 0.01
-        onMoved: row.moved(value)
+        visible: row.title !== ""
+        PC3.Label {
+            Layout.fillWidth: true
+            text: row.title
+            font.weight: Font.DemiBold
+        }
+        PC3.Label {
+            text: Math.round(row.shown * 100) + " %"
+            opacity: 0.65
+            font: Kirigami.Theme.smallFont
+        }
     }
-    // Follow the system value, but do not fight the user while dragging.
-    Binding {
-        target: slider
-        property: "value"
-        value: row.value
-        when: !slider.pressed
-        restoreMode: Binding.RestoreNone
-    }
-    PC3.Label {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.4
-        horizontalAlignment: Text.AlignRight
-        text: Math.round(slider.value * 100) + " %"
-    }
-    PC3.ToolButton {
-        opacity: row.showArrow ? 1 : 0
-        enabled: row.showArrow
-        icon.name: "go-next-symbolic"
-        Accessible.name: "Geräte anzeigen"
-        onClicked: row.arrowClicked()
+    RowLayout {
+        Layout.fillWidth: true
+        MacSlider {
+            id: slider
+            Layout.fillWidth: true
+            iconName: row.iconName
+            tooltip: row.tooltip || row.title
+            value: row.shown
+            onMoved: ratio => { row.pending = ratio; row.moved(ratio) }
+            onIconClicked: row.iconClicked()
+        }
+        PC3.ToolButton {
+            visible: row.showArrow
+            icon.name: "go-next-symbolic"
+            Accessible.name: "Geräte anzeigen"
+            onClicked: row.arrowClicked()
+        }
     }
 }
