@@ -22,9 +22,9 @@ Rectangle {
         anchors.centerIn: parent
         width: Math.round(parent.width * circle.iconScale)
         height: width
-        source: circle.iconName
-        isMask: true
-        color: circle.active ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+        // Colored icon from the icon theme; the symbolic name is only the fallback
+        source: String(circle.iconName).replace(/-symbolic$/, "")
+        fallback: circle.iconName
     }
     LockBadge {
         anchors.right: parent.right
