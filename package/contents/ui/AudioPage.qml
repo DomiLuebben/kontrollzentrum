@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -16,6 +18,7 @@ DetailPage {
         property var deviceModel
         property var defaultDevice
         property string fallbackIcon
+        property string mutedIcon: "audio-volume-muted"
 
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
@@ -23,7 +26,7 @@ DetailPage {
         SliderRow {
             Layout.fillWidth: true
             visible: !!devices.defaultDevice
-            iconName: devices.defaultDevice && devices.defaultDevice.muted ? "audio-volume-muted" : devices.fallbackIcon
+            iconName: devices.defaultDevice && devices.defaultDevice.muted ? devices.mutedIcon : devices.fallbackIcon
             tooltip: "Stummschalten"
             value: devices.defaultDevice ? devices.defaultDevice.volume / page.backend.normalVolume : 0
             onIconClicked: devices.defaultDevice.muted = !devices.defaultDevice.muted
@@ -48,7 +51,8 @@ DetailPage {
                     iconName: device.model.IconName || devices.fallbackIcon
                     title: device.model.Description
                     subtitle: device.pulse.ports.length > 0 && device.pulse.activePortIndex >= 0
-                        ? device.pulse.ports[device.pulse.activePortIndex].description : ""
+                        && device.pulse.activePortIndex < device.pulse.ports.length
+                        ? (device.pulse.ports[device.pulse.activePortIndex]?.description ?? "") : ""
                     current: device.pulse.default
                     onClicked: device.pulse.default = true
                 }
@@ -80,6 +84,7 @@ DetailPage {
         deviceModel: SourceModel {}
         defaultDevice: page.backend.source
         fallbackIcon: "audio-input-microphone"
+        mutedIcon: "microphone-sensitivity-muted-symbolic"
     }
 
     SectionLabel {
@@ -110,7 +115,9 @@ DetailPage {
             }
             SliderRow {
                 Layout.fillWidth: true
+                enabled: (stream.model.HasVolume ?? true) && (stream.model.VolumeWritable ?? true)
                 iconName: stream.model.Muted ? "audio-volume-muted" : (stream.model.IconName || "audio-volume-high")
+                iconMask: Boolean(stream.model.Muted) || !stream.model.IconName
                 tooltip: "Stummschalten"
                 value: stream.model.Volume / page.backend.normalVolume
                 onIconClicked: stream.model.Muted = !stream.model.Muted

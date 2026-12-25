@@ -201,10 +201,18 @@ Item {
         const read = "kreadconfig6 " + nightKey
         const write = "kwriteconfig6 " + nightKey
         shell.run(enable
-            ? "m=$(" + read + "Mode); [ \"$m\" = Constant ] || " + write + "ModeBeforeControlCenter \"${m:-DarkLight}\"; "
+            ? "m=$(" + read + "Mode); a=$(" + read + "Active); "
+                + "if [ \"$m\" != Constant ] || [ \"$a\" != true ]; then "
+                + write + "ModeBeforeControlCenter \"${m:-DarkLight}\"; "
+                + write + "ActiveBeforeControlCenter \"${a:-false}\"; fi; "
                 + write + "Mode --notify Constant; " + write + "Active --type bool --notify true"
-            : write + "Active --type bool --notify false; p=$(" + read + "ModeBeforeControlCenter); "
-                + "if [ -n \"$p\" ]; then " + write + "Mode --notify \"$p\"; " + write + "ModeBeforeControlCenter --delete; fi")
+            : "p=$(" + read + "ModeBeforeControlCenter); a=$(" + read + "ActiveBeforeControlCenter); "
+                + "if [ -n \"$p\" ]; then "
+                + write + "Mode --notify \"$p\"; "
+                + write + "Active --type bool --notify \"${a:-false}\"; "
+                + write + "ModeBeforeControlCenter --delete; "
+                + write + "ActiveBeforeControlCenter --delete; "
+                + "else " + write + "Active --type bool --notify false; fi")
     }
 
     function refreshNightLight() {

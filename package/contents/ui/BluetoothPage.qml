@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -68,11 +70,11 @@ DetailPage {
     }
 
     function stopScan() {
-        if (startedScan && adapter && adapter.discovering) adapter.stopDiscovery()
+        if (adapter && adapter.discovering) adapter.stopDiscovery()
         startedScan = false
     }
 
-    Component.onDestruction: stopScan()
+    Component.onDestruction: if (startedScan) stopScan()
 
     PC3.Label {
         Layout.fillWidth: true
@@ -115,9 +117,9 @@ DetailPage {
             Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
         }
         PC3.Button {
-            text: page.scanning && page.startedScan ? "Suche beenden" : "Suchen"
+            text: page.scanning ? "Suche beenden" : "Suchen"
             icon.name: "view-refresh"
-            onClicked: page.startedScan && page.scanning ? page.stopScan() : page.startScan()
+            onClicked: page.scanning ? page.stopScan() : page.startScan()
         }
     }
 
@@ -137,7 +139,7 @@ DetailPage {
     Connections {
         target: page.view.plasmoidItem
         function onExpandedChanged() {
-            if (!page.view.plasmoidItem.expanded) page.stopScan()
+            if (!page.view.plasmoidItem.expanded && page.startedScan) page.stopScan()
         }
     }
 }

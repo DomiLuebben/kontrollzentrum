@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -54,6 +56,7 @@ DetailPage {
             readonly property bool needsPassword: list.wireless && !model.Uuid
                 && (model.SecurityType === PlasmaNM.Enums.StaticWep || model.SecurityType === PlasmaNM.Enums.WpaPsk
                     || model.SecurityType === PlasmaNM.Enums.Wpa2Psk || model.SecurityType === PlasmaNM.Enums.SAE)
+            readonly property bool needsEnterprise: list.wireless && !model.Uuid && secured && !needsPassword
             readonly property bool passwordOpen: page.passwordPath !== "" && page.passwordPath === model.SpecificPath
             // WEP keys may be shorter than the WPA minimum of eight characters.
             readonly property int minimumLength: model.SecurityType === PlasmaNM.Enums.StaticWep ? 5 : 8
@@ -66,6 +69,8 @@ DetailPage {
                     page.backend.nmHandler.activateConnection(model.ConnectionPath, model.DevicePath, model.SpecificPath)
                 } else if (needsPassword) {
                     page.passwordPath = passwordOpen ? "" : model.SpecificPath
+                } else if (needsEnterprise) {
+                    page.view.openSettings("kcm_networkmanagement")
                 } else {
                     page.backend.nmHandler.addAndActivateConnection(model.DevicePath, model.SpecificPath)
                 }
@@ -98,6 +103,7 @@ DetailPage {
                 onClicked: network.activate()
 
                 PC3.ToolButton {
+                    id: forgetBtn
                     visible: list.wireless && !!network.model.Uuid
                     icon.name: "edit-delete"
                     Accessible.name: "Netzwerk vergessen"
@@ -107,11 +113,25 @@ DetailPage {
                     property bool armed: false
                     text: armed ? "Vergessen?" : ""
                     display: armed ? PC3.ToolButton.TextBesideIcon : PC3.ToolButton.IconOnly
-                    onClicked: {
-                        if (armed) page.backend.nmHandler.removeConnection(network.model.ConnectionPath)
-                        else armed = true
+                    Timer {
+                        id: disarmTimer
+                        interval: 4000
+                        onTriggered: forgetBtn.armed = false
                     }
-                    onHoveredChanged: if (!hovered) armed = false
+                    onClicked: {
+                        if (armed) {
+                            disarmTimer.stop()
+                            armed = false
+                            page.backend.nmHandler.removeConnection(network.model.ConnectionPath)
+                        } else {
+                            armed = true
+                            disarmTimer.restart()
+                        }
+                    }
+                    onHoveredChanged: if (!hovered) {
+                        disarmTimer.stop()
+                        armed = false
+                    }
                 }
             }
 

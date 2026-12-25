@@ -60,8 +60,9 @@ Card {
                 text: tile.title
                 horizontalAlignment: tile.wide ? Text.AlignLeft : Text.AlignHCenter
                 elide: Text.ElideRight
-                font: tile.wide ? Kirigami.Theme.defaultFont : Kirigami.Theme.smallFont
-                Component.onCompleted: font.weight = Font.DemiBold
+                font.family: (tile.wide ? Kirigami.Theme.defaultFont : Kirigami.Theme.smallFont).family
+                font.pointSize: (tile.wide ? Kirigami.Theme.defaultFont : Kirigami.Theme.smallFont).pointSize
+                font.weight: Font.DemiBold
             }
             PC3.Label {
                 Layout.fillWidth: true

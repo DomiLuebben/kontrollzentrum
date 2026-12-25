@@ -14,6 +14,7 @@ ColumnLayout {
     property bool showArrow: false
     // The icon is a button (mute). Without it the whole track sets the value.
     property bool iconToggles: true
+    property bool iconMask: true
     // While dragging, show the position the user sets, not the one the system reports back.
     readonly property real shown: slider.pressed ? pending : value
     property real pending: 0
@@ -45,6 +46,7 @@ ColumnLayout {
             Layout.fillWidth: true
             iconName: row.iconName
             iconToggles: row.iconToggles
+            iconMask: row.iconMask
             tooltip: row.tooltip || row.title
             value: row.shown
             onMoved: ratio => { row.pending = ratio; row.moved(ratio) }

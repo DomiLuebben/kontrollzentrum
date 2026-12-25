@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kdeconnect as KDEConnect
@@ -63,7 +65,7 @@ ColumnLayout {
 
                     // Shared by Enter and the button, so Enter cannot send an empty message.
                     function sendReply() {
-                        if (replyField.text.trim() === "") return
+                        if (replyField.text.trim() === "" || !phoneEntry.model.dbusInterface) return
                         phoneEntry.model.dbusInterface.sendReply(replyField.text)
                         replyField.text = ""
                         phoneEntry.replying = false
@@ -145,7 +147,7 @@ ColumnLayout {
                                 visible: Boolean(phoneEntry.model.dismissable)
                                 icon.name: "window-close-symbolic"
                                 Accessible.name: "Benachrichtigung schließen"
-                                onClicked: phoneEntry.model.dbusInterface.dismiss()
+                                onClicked: if (phoneEntry.model.dbusInterface) phoneEntry.model.dbusInterface.dismiss()
                             }
                         }
 

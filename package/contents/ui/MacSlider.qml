@@ -9,6 +9,7 @@ Item {
     property string tooltip
     property real value: 0
     property bool iconToggles: true
+    property bool iconMask: true
     // True only while the value is being dragged, not while the icon is held.
     readonly property bool pressed: drag.dragging
 
@@ -58,8 +59,8 @@ Item {
         width: Kirigami.Units.iconSizes.smallMedium
         height: width
         source: slider.iconName
-        isMask: true
-        color: slider.value > 0.04 ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+        isMask: slider.iconMask
+        color: slider.iconMask ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
     }
 
     MouseArea {

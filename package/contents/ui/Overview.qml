@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -103,7 +105,9 @@ QQC2.ScrollView {
                         active: cable ? wired.connected : overview.backend.wifiEnabled
                         hasPage: true
                         onToggled: cable ? overview.backend.toggleWired()
-                            : overview.backend.nmHandler.enableWireless(!overview.backend.wifiEnabled)
+                            : overview.backend.wifiAvailable
+                                ? overview.backend.nmHandler.enableWireless(!overview.backend.wifiEnabled)
+                                : overview.view.openPage("Wifi")
                         onOpened: overview.view.openPage("Wifi")
                     }
                     Tile {
