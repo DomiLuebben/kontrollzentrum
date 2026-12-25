@@ -125,12 +125,19 @@ Item {
 
     function setVolume(device, ratio) {
         if (!device) return
-        device.volume = Math.round(Math.max(0, Math.min(1, ratio)) * normalVolume)
+        // Another mixer may have amplified the device; stepping must not cut that to 100 %.
+        const ceiling = Math.max(1, device.volume / normalVolume)
+        device.volume = Math.round(Math.max(0, Math.min(ceiling, ratio)) * normalVolume)
         device.muted = false
     }
 
     function stepVolume(steps) {
-        if (sink) setVolume(sink, sink.volume / normalVolume + steps * 0.05)
+        if (!sink) return
+        const current = sink.volume / normalVolume
+        // Never amplify beyond 100 % from here.
+        if (steps > 0 && current >= 1) return
+        const next = current + steps * 0.05
+        setVolume(sink, steps > 0 ? Math.min(1, next) : next)
     }
 
     // ---- Brightness, night light, power, battery ----

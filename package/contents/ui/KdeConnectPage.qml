@@ -314,7 +314,7 @@ DetailPage {
                                     PC3.Label {
                                         Layout.fillWidth: true
                                         visible: text !== ""
-                                        text: notifRow.model.text || ""
+                                        text: notifRow.model.notitext || ""
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         font: Kirigami.Theme.smallFont

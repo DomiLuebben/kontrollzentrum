@@ -114,7 +114,7 @@ DetailPage {
                 tooltip: "Stummschalten"
                 value: stream.model.Volume / page.backend.normalVolume
                 onIconClicked: stream.model.Muted = !stream.model.Muted
-                onMoved: ratio => stream.model.Volume = Math.round(ratio * page.backend.normalVolume)
+                onMoved: ratio => page.backend.setVolume(stream.pulse, ratio)
             }
         }
     }

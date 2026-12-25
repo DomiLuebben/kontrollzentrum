@@ -189,6 +189,7 @@ QQC2.ScrollView {
                     anchors.margins: Kirigami.Units.largeSpacing * 0.8
                     title: "Anzeige" + (displays.count > 1 ? " · " + bcard.label : "")
                     iconName: "brightness-high-symbolic"
+                    iconToggles: false
                     value: bcard.maxBrightness > 0 ? bcard.brightness / bcard.maxBrightness : 0
                     // Never go fully black on screens without a backlight floor.
                     onMoved: ratio => overview.backend.brightness.setBrightness(bcard.displayName,

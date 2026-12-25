@@ -139,6 +139,7 @@ DetailPage {
         Layout.fillWidth: true
         visible: page.errorText !== ""
         text: page.errorText
+        textFormat: Text.PlainText
         color: Kirigami.Theme.negativeTextColor
         wrapMode: Text.WordWrap
     }

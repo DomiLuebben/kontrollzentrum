@@ -8,7 +8,9 @@ Item {
     property string iconName
     property string tooltip
     property real value: 0
-    readonly property bool pressed: drag.pressed
+    property bool iconToggles: true
+    // True only while the value is being dragged, not while the icon is held.
+    readonly property bool pressed: drag.dragging
 
     signal moved(real ratio)
     signal iconClicked()
@@ -21,7 +23,9 @@ Item {
     opacity: enabled ? 1 : 0.5
 
     function step(delta) {
-        slider.moved(Math.max(0, Math.min(1, value + delta)))
+        // A value above 100 % set elsewhere may be lowered but not raised.
+        if (delta > 0 && value >= 1) return
+        slider.moved(Math.max(0, delta > 0 ? Math.min(1, value + delta) : value + delta))
     }
     Keys.onLeftPressed: step(-0.05)
     Keys.onRightPressed: step(0.05)
@@ -62,13 +66,30 @@ Item {
         id: drag
         anchors.fill: parent
         preventStealing: true
+        property bool dragging: false
+        property real wheelRest: 0
         function update(x) { slider.moved(Math.max(0, Math.min(1, x / width))) }
         onPressed: mouse => {
             // A press on the icon mutes; anywhere else it jumps and drags.
-            if (mouse.x < slider.height && slider.iconName !== "") { slider.iconClicked(); mouse.accepted = true; return }
+            if (slider.iconToggles && slider.iconName !== "" && mouse.x < slider.height) {
+                slider.iconClicked()
+                return
+            }
+            // Order matters: the first value must reach the owner before it
+            // starts showing the pending one.
             update(mouse.x)
+            dragging = true
         }
-        onPositionChanged: mouse => { if (pressed && mouse.x >= 0) update(mouse.x) }
-        onWheel: wheel => slider.step(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
+        onReleased: dragging = false
+        onCanceled: dragging = false
+        onPositionChanged: mouse => { if (dragging) update(mouse.x) }
+        onWheel: wheel => {
+            // Touchpads send many small deltas; 120 is one notch.
+            wheelRest += wheel.angleDelta.y
+            const notches = Math.trunc(wheelRest / 120)
+            if (notches === 0) return
+            wheelRest -= notches * 120
+            slider.step(notches * 0.05)
+        }
     }
 }

@@ -61,6 +61,14 @@ ColumnLayout {
                     required property var model
                     property bool replying: false
 
+                    // Shared by Enter and the button, so Enter cannot send an empty message.
+                    function sendReply() {
+                        if (replyField.text.trim() === "") return
+                        phoneEntry.model.dbusInterface.sendReply(replyField.text)
+                        replyField.text = ""
+                        phoneEntry.replying = false
+                    }
+
                     Layout.fillWidth: true
                     implicitHeight: phoneContent.implicitHeight + Kirigami.Units.largeSpacing * 2
                     radius: Kirigami.Units.gridUnit * 0.9
@@ -150,18 +158,14 @@ ColumnLayout {
                                 id: replyField
                                 Layout.fillWidth: true
                                 placeholderText: "Antwort senden…"
-                                onAccepted: sendReplyBtn.clicked()
+                                onAccepted: phoneEntry.sendReply()
                             }
                             PC3.ToolButton {
                                 id: sendReplyBtn
                                 icon.name: "document-send"
                                 enabled: replyField.text.trim() !== ""
                                 Accessible.name: "Senden"
-                                onClicked: {
-                                    phoneEntry.model.dbusInterface.sendReply(replyField.text)
-                                    replyField.text = ""
-                                    phoneEntry.replying = false
-                                }
+                                onClicked: phoneEntry.sendReply()
                             }
                         }
                     }
