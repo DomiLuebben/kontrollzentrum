@@ -80,7 +80,7 @@ class KontrollzentrumTest(unittest.TestCase):
         with open(METADATA_PATH, encoding="utf-8") as f:
             data = json.load(f)
         self.assertEqual(data["KPlugin"]["Id"], "com.dominik.kontrollzentrum")
-        self.assertEqual(data["KPlugin"]["Version"], "1.1.2")
+        self.assertEqual(data["KPlugin"]["Version"], "1.1.4")
 
     def test_all_qml_files_compile_and_pass_qmllint(self):
         qml_files = [
@@ -136,26 +136,17 @@ class KontrollzentrumTest(unittest.TestCase):
             with open(cfg_file, "w", encoding="utf-8") as f:
                 f.write("[NightColor]\nActive=true\nMode=Times\n")
 
-            night_key = f"--file {cfg_file} --group NightColor --key "
-            read = "kreadconfig6 " + night_key
-            write = "kwriteconfig6 " + night_key
-
-            enable_cmd = (
-                "m=$(" + read + "Mode); a=$(" + read + "Active); "
-                + "if [ \"$m\" != Constant ] || [ \"$a\" != true ]; then "
-                + write + "ModeBeforeControlCenter \"${m:-DarkLight}\"; "
-                + write + "ActiveBeforeControlCenter \"${a:-false}\"; fi; "
-                + write + "Mode --notify Constant; " + write + "Active --type bool --notify true"
+            comp = QQmlComponent(self.engine, QUrl.fromLocalFile(os.path.join(UI_DIR, "Backend.qml")))
+            self.assertFalse(comp.isError(), [e.toString() for e in comp.errors()])
+            backend = comp.create()
+            self.addCleanup(backend.deleteLater)
+            # The real commands, pointed at the temporary file.
+            enable_cmd, disable_cmd = (
+                backend.nightLightCommand(on).replace("--file kwinrc", f"--file {cfg_file}").replace("--notify ", "")
+                for on in (True, False)
             )
-            disable_cmd = (
-                "p=$(" + read + "ModeBeforeControlCenter); a=$(" + read + "ActiveBeforeControlCenter); "
-                + "if [ -n \"$p\" ]; then "
-                + write + "Mode --notify \"$p\"; "
-                + write + "Active --type bool --notify \"${a:-false}\"; "
-                + write + "ModeBeforeControlCenter --delete; "
-                + write + "ActiveBeforeControlCenter --delete; "
-                + "else " + write + "Active --type bool --notify false; fi"
-            )
+            self.assertIn(cfg_file, enable_cmd)
+            self.assertNotIn("kwinrc ", enable_cmd.replace(cfg_file, ""))
 
             subprocess.run(["sh", "-c", enable_cmd], check=True)
             self.assertEqual(
@@ -216,24 +207,14 @@ class KontrollzentrumTest(unittest.TestCase):
                 page = p_comp.createWithInitialProperties({"backend": backend, "view": full_view})
                 self.assertIsNotNone(page)
                 self.addCleanup(page.deleteLater)
+                if page_name == "AudioPage.qml":
+                    ports = [{"description": "Speaker"}]
+                    self.assertEqual(page.portSubtitle(ports, 4294967295), "")
+                    self.assertEqual(page.portSubtitle(ports, -1), "")
+                    self.assertEqual(page.portSubtitle([], 0), "")
+                    self.assertEqual(page.portSubtitle(ports, 0), "Speaker")
 
-    def test_audio_page_port_bounds_and_square_tile_font(self):
-        comp = QQmlComponent(self.engine)
-        comp.setData(b"""
-import QtQuick
-Item {
-    function portSubtitle(ports, activePortIndex) {
-        return ports.length > 0 && activePortIndex >= 0 && activePortIndex < ports.length
-            ? (ports[activePortIndex]?.description ?? "") : ""
-    }
-}
-""", QUrl("file:///tmp/_audio_bounds.qml"))
-        self.assertFalse(comp.isError(), [e.toString() for e in comp.errors()])
-        obj = comp.create()
-        self.addCleanup(obj.deleteLater)
-        self.assertEqual(obj.portSubtitle([{"description": "Speaker"}], 4294967295), "")
-        self.assertEqual(obj.portSubtitle([{"description": "Speaker"}], 0), "Speaker")
-
+    def test_square_tile_font(self):
         sq_comp = QQmlComponent(self.engine, QUrl.fromLocalFile(os.path.join(UI_DIR, "SquareTile.qml")))
         self.assertFalse(sq_comp.isError(), [e.toString() for e in sq_comp.errors()])
         tile = sq_comp.create()

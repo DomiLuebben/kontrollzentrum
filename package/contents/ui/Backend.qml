@@ -159,8 +159,8 @@ Item {
     readonly property int batteryPercent: Math.round(pmSource.data["Battery"]?.["Percent"] ?? 0)
     readonly property string batteryState: pmSource.data["Battery"]?.["State"] ?? ""
     readonly property bool batteryPluggedIn: Boolean(pmSource.data["AC Adapter"]?.["Plugged in"])
+    // Plugged in is not enough: with a charge limit the state is "NoCharge".
     readonly property bool batteryCharging: batteryState === "Charging"
-        || (batteryPluggedIn && batteryState !== "Discharging" && batteryState !== "FullyCharged")
     readonly property int batteryRemainingMsec: pmSource.data["Battery"]?.["Smoothed Remaining msec"]
         ?? pmSource.data["Battery"]?.["Remaining msec"] ?? 0
     readonly property string batteryIcon: {
@@ -198,9 +198,14 @@ Item {
     function setNightLight(enable) {
         nightLightEnabled = enable
         nightLightConstant = enable
+        shell.run(nightLightCommand(enable))
+        refreshNightLight()
+    }
+
+    function nightLightCommand(enable) {
         const read = "kreadconfig6 " + nightKey
         const write = "kwriteconfig6 " + nightKey
-        shell.run(enable
+        return enable
             ? "m=$(" + read + "Mode); a=$(" + read + "Active); "
                 + "if [ \"$m\" != Constant ] || [ \"$a\" != true ]; then "
                 + write + "ModeBeforeControlCenter \"${m:-DarkLight}\"; "
@@ -212,7 +217,7 @@ Item {
                 + write + "Active --type bool --notify \"${a:-false}\"; "
                 + write + "ModeBeforeControlCenter --delete; "
                 + write + "ActiveBeforeControlCenter --delete; "
-                + "else " + write + "Active --type bool --notify false; fi")
+                + "else " + write + "Active --type bool --notify false; fi"
     }
 
     function refreshNightLight() {
@@ -220,18 +225,32 @@ Item {
     }
 
     // Runs fixed commands only; no user input ever reaches this.
+    // One at a time: switching on and off quickly must not let two scripts overlap.
     P5Support.DataSource {
         id: shell
+        property var queue: []
+        property bool running: false
         engine: "executable"
         onNewData: (command, data) => {
-            if (command.startsWith("kreadconfig6")) {
+            // A pending command will change the state again, so this answer is already outdated.
+            if (command.startsWith("kreadconfig6") && queue.length === 0) {
                 const [active, mode] = data.stdout.split("\n")
                 backend.nightLightEnabled = active === "true"
                 backend.nightLightConstant = mode === "Constant"
             }
             disconnectSource(command)
+            running = false
+            Qt.callLater(next)
         }
-        function run(command) { connectSource(command) }
+        function run(command) {
+            queue.push(command)
+            next()
+        }
+        function next() {
+            if (running || queue.length === 0) return
+            running = true
+            connectSource(queue.shift())
+        }
     }
 
     // ---- Do not disturb ----

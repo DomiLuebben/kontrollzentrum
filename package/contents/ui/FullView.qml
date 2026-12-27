@@ -27,9 +27,15 @@ Item {
         stack.pop()
     }
 
+    // Session actions can take a while (apps may block logout), so close right away
+    // to show that the click registered.
+    function close() {
+        fullView.plasmoidItem.expanded = false
+    }
+
     function openSettings(module) {
         launcher.open(module)
-        fullView.plasmoidItem.expanded = false
+        close()
     }
 
     property string pendingShareDeviceId: ""
@@ -64,14 +70,22 @@ Item {
         initialItem: Overview { backend: fullView.backend; view: fullView }
     }
 
+    // Pick up changes made elsewhere while the popup was closed.
+    function refresh() {
+        backend.refreshNightLight()
+        backend.markNotificationsRead()
+        backend.refreshDoNotDisturb()
+    }
+
+    // On the first opening this view may be created after the popup has expanded.
+    Component.onCompleted: if (plasmoidItem.expanded) refresh()
+
     // Always start on the overview when the popup is opened again.
     Connections {
         target: fullView.plasmoidItem
         function onExpandedChanged() {
             if (fullView.plasmoidItem.expanded) {
-                fullView.backend.refreshNightLight()
-                fullView.backend.markNotificationsRead()
-                fullView.backend.refreshDoNotDisturb()
+                fullView.refresh()
             } else {
                 fullView.backend.markNotificationsRead()
                 stack.pop(null, QQC2.StackView.Immediate)

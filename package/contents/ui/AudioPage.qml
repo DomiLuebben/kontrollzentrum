@@ -12,6 +12,11 @@ DetailPage {
     title: "Audio"
     settingsModule: "kcm_pulseaudio"
 
+    // PulseAudio reports an out-of-range index when no port is active.
+    function portSubtitle(ports, active) {
+        return active >= 0 && active < ports.length ? (ports[active]?.description ?? "") : ""
+    }
+
     component DeviceList: ColumnLayout {
         id: devices
 
@@ -50,9 +55,7 @@ DetailPage {
                 ListRow {
                     iconName: device.model.IconName || devices.fallbackIcon
                     title: device.model.Description
-                    subtitle: device.pulse.ports.length > 0 && device.pulse.activePortIndex >= 0
-                        && device.pulse.activePortIndex < device.pulse.ports.length
-                        ? (device.pulse.ports[device.pulse.activePortIndex]?.description ?? "") : ""
+                    subtitle: page.portSubtitle(device.pulse.ports, device.pulse.activePortIndex)
                     current: device.pulse.default
                     onClicked: device.pulse.default = true
                 }

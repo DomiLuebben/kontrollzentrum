@@ -25,6 +25,7 @@ Card {
     border.width: activeFocus ? 2 : 1
     Keys.onSpacePressed: tile.toggled()
     Keys.onReturnPressed: tile.toggled()
+    Keys.onEnterPressed: tile.toggled()
     Accessible.role: Accessible.CheckBox
     Accessible.checked: active
     Accessible.name: title + ", " + subtitle

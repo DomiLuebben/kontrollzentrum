@@ -45,30 +45,46 @@ QQC2.ScrollView {
                 iconName: "system-lock-screen"
                 tooltip: "Bildschirm sperren"
                 visible: overview.backend.session.canLock
-                onClicked: overview.backend.session.lock()
+                onClicked: {
+                    overview.view.close()
+                    overview.backend.session.lock()
+                }
             }
             RoundButton {
                 iconName: "system-suspend"
                 tooltip: "Bereitschaft"
                 visible: overview.backend.session.canSuspend
-                onClicked: overview.backend.session.suspend()
+                onClicked: {
+                    overview.view.close()
+                    overview.backend.session.suspend()
+                }
             }
             RoundButton {
                 iconName: "system-log-out"
                 tooltip: "Abmelden"
-                onClicked: overview.backend.session.requestLogout()
+                visible: overview.backend.session.canLogout
+                onClicked: {
+                    overview.view.close()
+                    overview.backend.session.requestLogout()
+                }
             }
             RoundButton {
                 iconName: "system-reboot"
                 tooltip: "Neu starten"
                 visible: overview.backend.session.canReboot
-                onClicked: overview.backend.session.requestReboot()
+                onClicked: {
+                    overview.view.close()
+                    overview.backend.session.requestReboot()
+                }
             }
             RoundButton {
                 iconName: "system-shutdown"
                 tooltip: "Herunterfahren"
                 visible: overview.backend.session.canShutdown
-                onClicked: overview.backend.session.requestShutdown()
+                onClicked: {
+                    overview.view.close()
+                    overview.backend.session.requestShutdown()
+                }
             }
         }
 
@@ -100,9 +116,10 @@ QQC2.ScrollView {
                             : overview.backend.wifiSsid || "Nicht verbunden")
                             + (overview.backend.vpnActive ? " · VPN" : "")
                         iconName: cable ? "network-wired-activated"
-                            : overview.backend.wifiEnabled ? "network-wireless" : "network-wireless-disconnected"
+                            : overview.backend.wifiAvailable && overview.backend.wifiEnabled ? "network-wireless" : "network-wireless-disconnected"
                         badgeName: overview.backend.vpnActive ? "object-locked" : ""
-                        active: cable ? wired.connected : overview.backend.wifiEnabled
+                        // NetworkManager reports Wi-Fi as enabled even without any Wi-Fi hardware.
+                        active: cable ? wired.connected : overview.backend.wifiAvailable && overview.backend.wifiEnabled
                         hasPage: true
                         onToggled: cable ? overview.backend.toggleWired()
                             : overview.backend.wifiAvailable
@@ -293,17 +310,20 @@ QQC2.ScrollView {
                 }
                 PC3.ToolButton {
                     icon.name: "media-skip-backward"
+                    Accessible.name: "Vorheriger Titel"
                     enabled: !!media.player && media.player.canGoPrevious
                     onClicked: media.player.Previous()
                 }
                 PC3.ToolButton {
                     icon.name: media.player && media.player.playbackStatus === Mpris.PlaybackStatus.Playing
                         ? "media-playback-pause" : "media-playback-start"
+                    Accessible.name: "Wiedergabe oder Pause"
                     enabled: !!media.player && media.player.canControl
                     onClicked: media.player.PlayPause()
                 }
                 PC3.ToolButton {
                     icon.name: "media-skip-forward"
+                    Accessible.name: "Nächster Titel"
                     enabled: !!media.player && media.player.canGoNext
                     onClicked: media.player.Next()
                 }

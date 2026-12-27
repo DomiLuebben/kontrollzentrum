@@ -24,6 +24,7 @@ Rectangle {
     border.width: activeFocus ? 2 : 0
     border.color: Kirigami.Theme.highlightColor
     Keys.onReturnPressed: entry.clicked()
+    Keys.onEnterPressed: entry.clicked()
     Keys.onSpacePressed: entry.clicked()
     Accessible.role: Accessible.Button
     Accessible.name: title + " " + subtitle

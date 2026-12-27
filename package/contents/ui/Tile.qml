@@ -24,6 +24,7 @@ Item {
     activeFocusOnTab: true
     Keys.onSpacePressed: tile.toggled()
     Keys.onReturnPressed: tile.opened()
+    Keys.onEnterPressed: tile.opened()
     Accessible.role: Accessible.Button
     Accessible.name: title + ", " + subtitle
 
