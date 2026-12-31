@@ -12,12 +12,23 @@ Item {
     required property var backend
     required property var plasmoidItem
 
+    readonly property real screenHeight: Screen.desktopAvailableHeight > 0
+        ? Screen.desktopAvailableHeight
+        : (Screen.height > 0 ? Screen.height : Kirigami.Units.gridUnit * 60)
+    readonly property real maxPopupHeight: Math.max(
+        Kirigami.Units.gridUnit * 30,
+        fullView.screenHeight - Kirigami.Units.gridUnit * 6
+    )
+    readonly property real targetHeight: Math.min(
+        fullView.maxPopupHeight,
+        Math.max(Kirigami.Units.gridUnit * 20, Math.ceil(stack.currentItem?.desiredHeight ?? Kirigami.Units.gridUnit * 30))
+    )
+
     Layout.minimumWidth: Kirigami.Units.gridUnit * 21
     Layout.preferredWidth: Layout.minimumWidth
-    Layout.minimumHeight: Kirigami.Units.gridUnit * 20
-    Layout.maximumHeight: Kirigami.Units.gridUnit * 44
-    Layout.preferredHeight: Math.min(Layout.maximumHeight,
-        Math.max(Layout.minimumHeight, stack.currentItem?.desiredHeight ?? Kirigami.Units.gridUnit * 30))
+    Layout.minimumHeight: fullView.targetHeight
+    Layout.preferredHeight: fullView.targetHeight
+    Layout.maximumHeight: fullView.targetHeight
 
     function openPage(name) {
         stack.push(Qt.resolvedUrl(name + "Page.qml"), { backend: fullView.backend, view: fullView })

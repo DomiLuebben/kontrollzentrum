@@ -214,6 +214,52 @@ class KontrollzentrumTest(unittest.TestCase):
                     self.assertEqual(page.portSubtitle([], 0), "")
                     self.assertEqual(page.portSubtitle(ports, 0), "Speaker")
 
+    def test_full_view_height_matches_target(self):
+        b_comp = QQmlComponent(self.engine, QUrl.fromLocalFile(os.path.join(UI_DIR, "Backend.qml")))
+        self.assertFalse(b_comp.isError(), [e.toString() for e in b_comp.errors()])
+        backend = b_comp.create()
+        self.addCleanup(backend.deleteLater)
+
+        wrapper_qml = b"""
+import QtQuick
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+Item {
+    required property var backend
+    required property var plasmoidItem
+    readonly property real gridUnit: Kirigami.Units.gridUnit
+    readonly property real targetH: fv.targetHeight
+    readonly property real maxPopupH: fv.maxPopupHeight
+    readonly property real minH: fv.Layout.minimumHeight
+    readonly property real prefH: fv.Layout.preferredHeight
+    readonly property real maxH: fv.Layout.maximumHeight
+
+    FullView {
+        id: fv
+        backend: parent.backend
+        plasmoidItem: parent.plasmoidItem
+    }
+}
+"""
+        comp = QQmlComponent(self.engine)
+        comp.setData(wrapper_qml, QUrl.fromLocalFile(os.path.join(UI_DIR, "FullViewTestWrapper.qml")))
+        self.assertFalse(comp.isError(), [e.toString() for e in comp.errors()])
+        plasmoid_stub = _MockPlasmoid(False)
+        wrapper = comp.createWithInitialProperties({"backend": backend, "plasmoidItem": plasmoid_stub})
+        self.assertIsNotNone(wrapper)
+        self.addCleanup(wrapper.deleteLater)
+        self.app.processEvents()
+
+        grid_unit = wrapper.property("gridUnit")
+        target_h = wrapper.property("targetH")
+        max_popup_h = wrapper.property("maxPopupH")
+        self.assertGreaterEqual(target_h, 0)
+        self.assertGreaterEqual(max_popup_h, grid_unit * 30)
+        self.assertAlmostEqual(wrapper.property("minH"), target_h, places=4)
+        self.assertAlmostEqual(wrapper.property("prefH"), target_h, places=4)
+        self.assertAlmostEqual(wrapper.property("maxH"), target_h, places=4)
+
     def test_square_tile_font(self):
         sq_comp = QQmlComponent(self.engine, QUrl.fromLocalFile(os.path.join(UI_DIR, "SquareTile.qml")))
         self.assertFalse(sq_comp.isError(), [e.toString() for e in sq_comp.errors()])
